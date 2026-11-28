@@ -1,7 +1,7 @@
 cmodule_recipe(scapix_jni
-  VERSION 2.8.4
+  VERSION 2.8.5
   PACKAGES ScapixJNI
   URL https://github.com/scapix-com/scapix-jni/archive/refs/tags/v{version}.tar.gz
-  SHA256 2d3f5f4a845a0f965cce60b4da76eb6df2040c247ef07740430a06b411919cf8
+  SHA256 220ede16b6dc9b823b1bb31afc7f06e20b244f7a98513ba89e9e49346fb4159b
   LICENSE LicenseRef-Scapix
 )
