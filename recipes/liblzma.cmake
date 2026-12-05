@@ -1,8 +1,8 @@
 cmodule_recipe(liblzma
-  VERSION 5.8.4
+  VERSION 5.8.5
   PACKAGES LibLZMA
   URL https://github.com/tukaani-project/xz/releases/download/v{version}/xz-{version}.tar.xz
-  SHA256 4ce24038fd4221e0d13bc1a2de7a4db56e90b92b3bf75321f6c14be73f65de4b
+  SHA256 753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2
   LICENSE 0BSD
   OPTIONS
     XZ_NLS=OFF
