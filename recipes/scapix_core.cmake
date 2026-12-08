@@ -1,7 +1,7 @@
 cmodule_recipe(scapix_core
-  VERSION 2.6.0
+  VERSION 2.7.0
   PACKAGES ScapixCore
   URL https://github.com/scapix-com/scapix-core/archive/refs/tags/v{version}.tar.gz
-  SHA256 a186faee7fc7970c68f38d69f025aed5e134cd54e6ef657d0d13fc34dcfc0607
+  SHA256 81da7eb5e47906056be0fb66fef9c75d63f8690a5d1ab378af5a29d9c8b770b0
   LICENSE LicenseRef-Scapix
 )
