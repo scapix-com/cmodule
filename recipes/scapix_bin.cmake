@@ -1,5 +1,6 @@
 # Prebuilt host tools: downloaded for the build host, never compiled for the target.
-# Released as assets of scapix releases (internal/release_procedure2), version is always scapix version.
+# Released as assets of scapix releases (internal/release_procedure2) when the generator changes:
+# version is the newest scapix release with them (tools/update-recipes.cmake skips releases without assets).
 
 cmodule_recipe(scapix_bin
   VERSION 2.8.1
