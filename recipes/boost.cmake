@@ -65,6 +65,7 @@ function(cmodule_boost_components package)
 endfunction()
 
 # Add Boost libraries with their Boost dependencies (from Boost::<lib> lines in their CMakeLists.txt).
+# Sub-targets (asio_core, log_setup, stacktrace_basic, ...) add the library that defines them.
 # Unknown components are skipped: generated package config reports them as not found.
 
 function(cmodule_boost_add_libraries)
@@ -75,17 +76,22 @@ function(cmodule_boost_add_libraries)
       continue()
     endif()
 
+    string(REGEX REPLACE "^numeric_" "numeric/" path "${lib}")
+
+    while(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt" AND path MATCHES "_[^_/]+$")
+      string(REGEX REPLACE "_[^_/]+$" "" path "${path}")
+    endwhile()
+
+    if(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt")
+      continue()
+    endif()
+
+    string(REPLACE "/" "_" lib "${path}")
     get_property(added GLOBAL PROPERTY CMODULE_BOOST_LIBRARY_${lib})
     if(added)
       continue()
     endif()
     set_property(GLOBAL PROPERTY CMODULE_BOOST_LIBRARY_${lib} TRUE)
-
-    string(REGEX REPLACE "^numeric_" "numeric/" path "${lib}")
-
-    if(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt")
-      continue()
-    endif()
 
     file(STRINGS "${source_dir}/libs/${path}/CMakeLists.txt" lines)
     set(dependencies "")
