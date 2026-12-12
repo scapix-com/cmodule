@@ -103,5 +103,11 @@ function(cmodule_boost_add_libraries)
 
     cmodule_boost_add_libraries(${dependencies})
     cmodule_add_subdirectory(boost "${source_dir}/libs/${path}" "${CMAKE_BINARY_DIR}/_cmodule/boost-build/${path}")
+
+    # MSVC auto-linking requests b2 library names (libboost_<lib>-vc145-mt-...), never built here.
+    # Some libraries (Boost.Process) don't define BOOST_<LIB>_NO_LIB: disable it for all users of Boost.Config.
+    if(lib STREQUAL "config" AND WIN32)
+      target_compile_definitions(boost_config INTERFACE BOOST_ALL_NO_LIB)
+    endif()
   endforeach()
 endfunction()
