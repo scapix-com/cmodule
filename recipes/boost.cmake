@@ -64,7 +64,8 @@ function(cmodule_boost_components package)
   cmodule_boost_add_libraries(${ARGN})
 endfunction()
 
-# Add Boost libraries with their Boost dependencies (from Boost::<lib> lines in their CMakeLists.txt).
+# Add Boost libraries with their Boost dependencies, from their CMakeLists.txt:
+# Boost::<lib> lines (as boostdep generates them) and Boost::<lib> in target_link_libraries( lines.
 # Sub-targets (asio_core, log_setup, stacktrace_basic, ...) add the library that defines them.
 # Unknown components are skipped: generated package config reports them as not found.
 
@@ -96,8 +97,12 @@ function(cmodule_boost_add_libraries)
     file(STRINGS "${source_dir}/libs/${path}/CMakeLists.txt" lines)
     set(dependencies "")
     foreach(line IN LISTS lines)
-      if(line MATCHES "^[ ]*Boost::([A-Za-z0-9_]+)[ ]*$")
+      if(line MATCHES "^[ ]*Boost::([A-Za-z0-9_]+)[ ]*\\)?[ ]*$")
         list(APPEND dependencies ${CMAKE_MATCH_1})
+      elseif(line MATCHES "^[ ]*target_link_libraries\\(")
+        string(REGEX MATCHALL "Boost::[A-Za-z0-9_]+" names "${line}")
+        list(TRANSFORM names REPLACE "^Boost::" "")
+        list(APPEND dependencies ${names})
       endif()
     endforeach()
 
