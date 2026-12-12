@@ -2,7 +2,7 @@
 # Released as assets of scapix releases (internal/release_procedure2), version is always scapix version.
 
 cmodule_recipe(scapix_bin
-  VERSION 2.8.0
+  VERSION 2.8.1
   PACKAGES ScapixBin
   URL https://github.com/scapix-com/scapix/releases/download/v{version}/scapix-bin-{version}-{host}.tar.gz
   HOST_PREBUILT
