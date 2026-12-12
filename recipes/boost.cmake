@@ -1,10 +1,10 @@
 # Boost is added per library: only requested components (and their dependencies) are configured.
 
 cmodule_recipe(boost
-  VERSION 1.92.0
+  VERSION 1.93.0
   PACKAGES Boost
   URL https://github.com/boostorg/boost/releases/download/boost-{version}/boost-{version}-cmake.tar.xz
-  SHA256 9bed76128d4e46755dbe818487788c6fceb6f72b378f4daa49b7e1e600d9088d
+  SHA256 86e28244650fe9204838a7e74fd08e3a31ba4913cafe9cd9e4da30fa192646e5
   LICENSE BSL-1.0
   DOWNLOAD_ONLY
   COMPONENT_TARGETS Boost::{component}
@@ -64,7 +64,9 @@ function(cmodule_boost_components package)
   cmodule_boost_add_libraries(${ARGN})
 endfunction()
 
-# Add Boost libraries with their Boost dependencies (from Boost::<lib> lines in their CMakeLists.txt).
+# Add Boost libraries with their Boost dependencies, from their CMakeLists.txt:
+# Boost::<lib> lines (as boostdep generates them) and Boost::<lib> in target_link_libraries( lines.
+# Sub-targets (asio_core, log_setup, stacktrace_basic, ...) add the library that defines them.
 # Unknown components are skipped: generated package config reports them as not found.
 
 function(cmodule_boost_add_libraries)
@@ -75,27 +77,42 @@ function(cmodule_boost_add_libraries)
       continue()
     endif()
 
+    string(REGEX REPLACE "^numeric_" "numeric/" path "${lib}")
+
+    while(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt" AND path MATCHES "_[^_/]+$")
+      string(REGEX REPLACE "_[^_/]+$" "" path "${path}")
+    endwhile()
+
+    if(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt")
+      continue()
+    endif()
+
+    string(REPLACE "/" "_" lib "${path}")
     get_property(added GLOBAL PROPERTY CMODULE_BOOST_LIBRARY_${lib})
     if(added)
       continue()
     endif()
     set_property(GLOBAL PROPERTY CMODULE_BOOST_LIBRARY_${lib} TRUE)
 
-    string(REGEX REPLACE "^numeric_" "numeric/" path "${lib}")
-
-    if(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt")
-      continue()
-    endif()
-
     file(STRINGS "${source_dir}/libs/${path}/CMakeLists.txt" lines)
     set(dependencies "")
     foreach(line IN LISTS lines)
-      if(line MATCHES "^[ ]*Boost::([A-Za-z0-9_]+)[ ]*$")
+      if(line MATCHES "^[ ]*Boost::([A-Za-z0-9_]+)[ ]*\\)?[ ]*$")
         list(APPEND dependencies ${CMAKE_MATCH_1})
+      elseif(line MATCHES "^[ ]*target_link_libraries\\(")
+        string(REGEX MATCHALL "Boost::[A-Za-z0-9_]+" names "${line}")
+        list(TRANSFORM names REPLACE "^Boost::" "")
+        list(APPEND dependencies ${names})
       endif()
     endforeach()
 
     cmodule_boost_add_libraries(${dependencies})
     cmodule_add_subdirectory(boost "${source_dir}/libs/${path}" "${CMAKE_BINARY_DIR}/_cmodule/boost-build/${path}")
+
+    # MSVC auto-linking requests b2 library names (libboost_<lib>-vc145-mt-...), never built here.
+    # Some libraries (Boost.Process) don't define BOOST_<LIB>_NO_LIB: disable it for all users of Boost.Config.
+    if(lib STREQUAL "config" AND WIN32)
+      target_compile_definitions(boost_config INTERFACE BOOST_ALL_NO_LIB)
+    endif()
   endforeach()
 endfunction()
