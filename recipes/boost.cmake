@@ -56,34 +56,52 @@ function(cmodule_boost_after)
     set_property(TARGET Boost::disable_autolinking PROPERTY INTERFACE_COMPILE_DEFINITIONS "BOOST_ALL_NO_LIB")
     set_property(TARGET Boost::dynamic_linking PROPERTY INTERFACE_COMPILE_DEFINITIONS "BOOST_ALL_DYN_LINK")
   endif()
-
-  set_property(GLOBAL PROPERTY CMODULE_BOOST_LIBRARY_headers TRUE)
 endfunction()
 
 function(cmodule_boost_components package)
   cmodule_boost_add_libraries(${ARGN})
 endfunction()
 
-# Add Boost libraries with their Boost dependencies, from their CMakeLists.txt:
-# Boost::<lib> lines (as boostdep generates them) and Boost::<lib> in target_link_libraries( lines.
-# Sub-targets (asio_core, log_setup, stacktrace_basic, ...) add the library that defines them.
-# Unknown components are skipped: generated package config reports them as not found.
+# Library directory (relative to libs/) that defines target Boost::<name>, or empty.
+# Names are mapped as Boost's superproject maps them (tools/cmake/include/BoostRoot.cmake);
+# other sub-targets (log_setup, stacktrace_basic, numeric_conversion, ...) by removing _<suffix>
+# until the directory exists. Boost::headers and compatibility targets come from cmodule_boost_after().
+
+function(cmodule_boost_library_path name out_var)
+  get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_boost)
+
+  if(name MATCHES "^(boost|headers)$|linking")
+    set(path "")
+  elseif(name MATCHES "^(included_)?(unit_test_framework|prg_exec_monitor|test_exec_monitor)$")
+    set(path "test")
+  elseif(name STREQUAL "numpy")
+    set(path "python")
+  elseif(name STREQUAL "wserialization")
+    set(path "serialization")
+  else()
+    string(REGEX REPLACE "^numeric_" "numeric/" path "${name}")
+    while(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt" AND path MATCHES "_[^_/]+$")
+      string(REGEX REPLACE "_[^_/]+$" "" path "${path}")
+    endwhile()
+  endif()
+
+  if(path STREQUAL "" OR NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt")
+    set(path "")
+  endif()
+  set(${out_var} "${path}" PARENT_SCOPE)
+endfunction()
+
+# Add Boost libraries with their Boost dependencies, found as Boost's superproject finds them
+# (__boost_scan_dependencies in BoostRoot.cmake): every Boost::<name> before a comment on a line
+# of the library's CMakeLists.txt or after "# Boost-Include:", except those after "# Boost-Exclude:".
+# Dependencies are added first. Unknown components are skipped: generated package config reports them as not found.
 
 function(cmodule_boost_add_libraries)
   get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_boost)
 
-  foreach(lib IN LISTS ARGN)
-    if(lib STREQUAL "boost")
-      continue()
-    endif()
-
-    string(REGEX REPLACE "^numeric_" "numeric/" path "${lib}")
-
-    while(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt" AND path MATCHES "_[^_/]+$")
-      string(REGEX REPLACE "_[^_/]+$" "" path "${path}")
-    endwhile()
-
-    if(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt")
+  foreach(name IN LISTS ARGN)
+    cmodule_boost_library_path("${name}" path)
+    if(path STREQUAL "")
       continue()
     endif()
 
@@ -96,15 +114,30 @@ function(cmodule_boost_add_libraries)
 
     file(STRINGS "${source_dir}/libs/${path}/CMakeLists.txt" lines)
     set(dependencies "")
+    set(excluded "")
     foreach(line IN LISTS lines)
-      if(line MATCHES "^[ ]*Boost::([A-Za-z0-9_]+)[ ]*\\)?[ ]*$")
-        list(APPEND dependencies ${CMAKE_MATCH_1})
-      elseif(line MATCHES "^[ ]*target_link_libraries\\(")
-        string(REGEX MATCHALL "Boost::[A-Za-z0-9_]+" names "${line}")
-        list(TRANSFORM names REPLACE "^Boost::" "")
-        list(APPEND dependencies ${names})
+      set(type dependencies)
+      if(line MATCHES "^ *# *Boost-(Include|Exclude):? *(.*)$")
+        if(CMAKE_MATCH_1 STREQUAL "Exclude")
+          set(type excluded)
+        endif()
+        set(line "${CMAKE_MATCH_2}")
+      endif()
+      if(line MATCHES "^([^#]*Boost::[A-Za-z0-9_]+[^#]*)")
+        string(REGEX MATCHALL "Boost::[A-Za-z0-9_]+" names "${CMAKE_MATCH_1}")
+        foreach(dep IN LISTS names)
+          string(REGEX REPLACE "^Boost::" "" dep "${dep}")
+          cmodule_boost_library_path("${dep}" dep_path)
+          if(NOT dep_path STREQUAL "" AND NOT dep_path STREQUAL path)
+            list(APPEND ${type} "${dep_path}")
+          endif()
+        endforeach()
       endif()
     endforeach()
+    if(excluded)
+      list(REMOVE_ITEM dependencies ${excluded})
+    endif()
+    list(REMOVE_DUPLICATES dependencies)
 
     cmodule_boost_add_libraries(${dependencies})
     cmodule_add_subdirectory(boost "${source_dir}/libs/${path}" "${CMAKE_BINARY_DIR}/_cmodule/boost-build/${path}")
