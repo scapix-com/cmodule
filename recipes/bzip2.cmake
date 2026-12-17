@@ -17,7 +17,6 @@ cmodule_recipe(bzip2
 # Upstream targets don't export include directory and there's no namespaced target.
 
 function(cmodule_bzip2_after)
-  get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_bzip2)
   foreach(target IN ITEMS bz2 bz2_static)
     if(TARGET ${target})
       target_include_directories(${target} INTERFACE "${source_dir}")

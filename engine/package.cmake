@@ -83,9 +83,9 @@ function(cmodule_write_package recipe package)
     "unset(_cmodule_upper)\n"
   )
 
-  if(COMMAND cmodule_${recipe}_config)
-    set(extra "")
-    cmake_language(CALL cmodule_${recipe}_config ${package} extra)
+  set(extra "")
+  cmodule_call_hook(${recipe} config ${package} extra)
+  if(extra)
     string(APPEND config "\n# From recipe ${recipe}\n${extra}\n")
   endif()
 

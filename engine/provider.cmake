@@ -108,8 +108,8 @@ function(cmodule_provide_dependency method package)
 
   cmodule_make_available(${recipe})
 
-  if(components AND COMMAND cmodule_${recipe}_components)
-    cmake_language(CALL cmodule_${recipe}_components ${package} ${components})
+  if(components)
+    cmodule_call_hook(${recipe} components ${package} ${components})
   endif()
 
   # With NAMES, find_package() searches only <name>-config.cmake for each of NAMES.

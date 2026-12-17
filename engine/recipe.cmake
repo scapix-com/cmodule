@@ -28,6 +28,8 @@
 #   cmodule_<name>_after()                         after sources are added, before TARGETS aliases
 #   cmodule_<name>_components(<package> <comp>...) on every find_package() request with components
 #   cmodule_<name>_config(<package> <out_var>)     extra code appended to generated package config
+#
+# Variables source_dir and binary_dir are set for hooks (empty in configure() if sources aren't downloaded yet).
 
 set(cmodule_recipe_fields
   VERSION URL SHA256 LICENSE COMPATIBILITY SOURCE_SUBDIR COMPONENT_TARGETS DOWNLOAD_ONLY
@@ -98,6 +100,16 @@ function(cmodule_recipe_get name field out_var)
   get_property(value GLOBAL PROPERTY CMODULE_RECIPE_${name}_${field})
   set(${out_var} "${value}" PARENT_SCOPE)
 endfunction()
+
+# Call a recipe hook, if defined. Macro: hooks may set variables in the caller's scope.
+
+macro(cmodule_call_hook recipe hook)
+  if(COMMAND cmodule_${recipe}_${hook})
+    get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_${recipe})
+    get_property(binary_dir GLOBAL PROPERTY CMODULE_BINARY_DIR_${recipe})
+    cmake_language(CALL cmodule_${recipe}_${hook} ${ARGN})
+  endif()
+endmacro()
 
 # Recipe name for a find_package() name, empty if none.
 

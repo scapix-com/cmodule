@@ -33,7 +33,6 @@ endmacro()
 # Boost::headers (all header directories), other targets FindBoost defines, and Boost::config.
 
 function(cmodule_boost_after)
-  get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_boost)
   file(GLOB include_dirs "${source_dir}/libs/*/include" "${source_dir}/libs/numeric/*/include")
 
   add_library(boost_headers INTERFACE)
@@ -67,8 +66,6 @@ endfunction()
 # Unknown components are skipped: generated package config reports them as not found.
 
 function(cmodule_boost_components package)
-  get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_boost)
-
   foreach(name IN LISTS ARGN)
     if(TARGET Boost::${name})
       continue()

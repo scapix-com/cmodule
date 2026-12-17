@@ -85,11 +85,7 @@ function(cmodule_isolated_call recipe _cmodule_command)
     endif()
   endif()
 
-  # Recipe hook (should be a macro if it sets variables)
-
-  if(COMMAND cmodule_${recipe}_configure)
-    cmake_language(CALL cmodule_${recipe}_configure)
-  endif()
+  cmodule_call_hook(${recipe} configure) # should be a macro if it sets variables
 
   cmake_language(CALL ${_cmodule_command} ${ARGN})
 
@@ -271,11 +267,7 @@ function(cmodule_make_available recipe)
     set_target_properties(${target} PROPERTIES IMPORTED_LOCATION "${path}")
   endforeach()
 
-  # Recipe hook: fix-ups after the sources are added (before aliases are created)
-
-  if(COMMAND cmodule_${recipe}_after)
-    cmake_language(CALL cmodule_${recipe}_after)
-  endif()
+  cmodule_call_hook(${recipe} after) # fix-ups after the sources are added (before aliases are created)
 
   # Aliases expected by consumers, if upstream doesn't define them
 

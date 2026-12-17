@@ -28,6 +28,5 @@ cmodule_recipe(liblzma
 # Upstream exports include directory only in installed package.
 
 function(cmodule_liblzma_after)
-  get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_liblzma)
   target_include_directories(liblzma INTERFACE "${source_dir}/src/liblzma/api")
 endfunction()
