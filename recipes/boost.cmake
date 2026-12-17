@@ -14,6 +14,10 @@ cmodule_recipe(boost
     BOOST_IOSTREAMS_HAS_LZMA_CPUTHREADS=ON
     # Upstream default (zstd::libzstd_shared) exists only for shared zstd
     BOOST_IOSTREAMS_ZSTD_TARGET=zstd::libzstd
+    # Standalone mode (default outside of Boost's superproject) doesn't link other Boost libraries:
+    # Multiprecision doesn't compile without Boost.Config, and some features are disabled.
+    BOOST_MATH_STANDALONE=OFF
+    BOOST_MP_STANDALONE=OFF
   VARIABLES                                # FindBoost compatibility
     Boost_INCLUDE_DIRS={source_dir}
 )
