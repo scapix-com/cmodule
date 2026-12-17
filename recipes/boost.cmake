@@ -18,8 +18,6 @@ cmodule_recipe(boost
     # Multiprecision doesn't compile without Boost.Config, and some features are disabled.
     BOOST_MATH_STANDALONE=OFF
     BOOST_MP_STANDALONE=OFF
-  VARIABLES                                # FindBoost compatibility
-    Boost_INCLUDE_DIRS={source_dir}
 )
 
 # BOOST_RUNTIME_LINK=static, as in Boost's superproject (shared is the default anyway).
@@ -36,7 +34,10 @@ endmacro()
 function(cmodule_boost_after)
   file(GLOB include_dirs "${source_dir}/libs/*/include" "${source_dir}/libs/numeric/*/include")
 
-  if(NOT TARGET Boost::headers)
+  if(TARGET Boost::headers) # superproject: don't add its libraries again
+    get_property(added DIRECTORY "${source_dir}" PROPERTY SUBDIRECTORIES)
+    set_property(GLOBAL PROPERTY CMODULE_BOOST_ADDED "${added}")
+  else()
     add_library(boost_headers INTERFACE)
     add_library(Boost::headers ALIAS boost_headers)
   endif()
@@ -81,7 +82,7 @@ function(cmodule_boost_components package)
 
     if(name MATCHES "(unit_test_framework|prg_exec_monitor|test_exec_monitor)$")
       set(dir "test")
-    elseif(name STREQUAL "numpy")
+    elseif(name MATCHES "^(python|numpy)[0-9]*$")
       set(dir "python")
     elseif(name STREQUAL "wserialization")
       set(dir "serialization")
@@ -93,10 +94,10 @@ function(cmodule_boost_components package)
     endif()
 
     get_property(added GLOBAL PROPERTY CMODULE_BOOST_ADDED)
-    if(dir IN_LIST added OR NOT EXISTS "${source_dir}/libs/${dir}/CMakeLists.txt")
+    if("${source_dir}/libs/${dir}" IN_LIST added OR NOT EXISTS "${source_dir}/libs/${dir}/CMakeLists.txt")
       continue()
     endif()
-    set_property(GLOBAL APPEND PROPERTY CMODULE_BOOST_ADDED "${dir}")
+    set_property(GLOBAL APPEND PROPERTY CMODULE_BOOST_ADDED "${source_dir}/libs/${dir}")
 
     cmodule_add_subdirectory(boost "libs/${dir}" "${dir}")
 
@@ -115,3 +116,29 @@ function(cmodule_boost_components package)
     cmodule_boost_components(${package} ${dependencies})
   endforeach()
 endfunction()
+
+# FindBoost compatibility, as in Boost's own BoostConfig.cmake
+
+macro(cmodule_boost_config package)
+  set(Boost_MAJOR_VERSION ${Boost_VERSION_MAJOR})
+  set(Boost_MINOR_VERSION ${Boost_VERSION_MINOR})
+  set(Boost_SUBMINOR_VERSION ${Boost_VERSION_PATCH})
+  set(Boost_VERSION_STRING ${Boost_VERSION})
+  set(Boost_VERSION_MACRO ${Boost_VERSION_MAJOR}0${Boost_VERSION_MINOR}0${Boost_VERSION_PATCH})
+
+  get_target_property(Boost_INCLUDE_DIRS Boost::headers INTERFACE_INCLUDE_DIRECTORIES)
+  list(FILTER Boost_INCLUDE_DIRS EXCLUDE REGEX "^\\$<") # $<BUILD_INTERFACE:...>, $<INSTALL_INTERFACE:...>
+  set(Boost_LIBRARIES "")
+
+  foreach(_cmodule_component IN LISTS ${CMAKE_FIND_PACKAGE_NAME}_FIND_COMPONENTS)
+    string(TOUPPER "${_cmodule_component}" _cmodule_upper)
+    if(TARGET Boost::${_cmodule_component})
+      set(Boost_${_cmodule_upper}_FOUND TRUE)
+      set(Boost_${_cmodule_upper}_LIBRARY Boost::${_cmodule_component})
+      list(APPEND Boost_LIBRARIES Boost::${_cmodule_component})
+    else()
+      set(Boost_${_cmodule_upper}_FOUND FALSE)
+    endif()
+  endforeach()
+  unset(_cmodule_upper)
+endmacro()
