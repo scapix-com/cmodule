@@ -101,8 +101,14 @@ macro(cmodule_isolation_end)
 endmacro()
 
 # Add a subdirectory of a recipe's sources, with isolation. For recipe hooks (e.g. per-library builds).
+# Directories are relative to the recipe's source and binary directories.
 
 function(cmodule_add_subdirectory recipe source_dir binary_dir)
+  get_property(base_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_${recipe})
+  cmake_path(ABSOLUTE_PATH source_dir BASE_DIRECTORY "${base_dir}")
+  get_property(base_dir GLOBAL PROPERTY CMODULE_BINARY_DIR_${recipe})
+  cmake_path(ABSOLUTE_PATH binary_dir BASE_DIRECTORY "${base_dir}")
+
   if(CMODULE_DISABLE_WARNINGS AND CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
     cmake_diagnostic(PUSH) # PUSH/POP must be in the same function, can't be split between macros
     cmake_diagnostic(SET CMD_DEPRECATED IGNORE)

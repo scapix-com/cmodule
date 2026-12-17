@@ -18,134 +18,94 @@ cmodule_recipe(boost
     Boost_INCLUDE_DIRS={source_dir}
 )
 
+# BOOST_RUNTIME_LINK=static, as in Boost's superproject (shared is the default anyway).
+
 macro(cmodule_boost_configure)
-  if(NOT CMAKE_MSVC_RUNTIME_LIBRARY)
+  if(NOT CMAKE_MSVC_RUNTIME_LIBRARY AND BOOST_RUNTIME_LINK STREQUAL "static")
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    if(NOT BOOST_RUNTIME_LINK STREQUAL "static")
-      string(APPEND CMAKE_MSVC_RUNTIME_LIBRARY "DLL")
-    endif()
   endif()
 endmacro()
 
-# Boost::headers (all header directories) and compatibility targets
+# Boost::headers (all header directories), other targets FindBoost defines, and Boost::config.
 
 function(cmodule_boost_after)
   get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_boost)
-
-  file(GLOB path_list LIST_DIRECTORIES true "${source_dir}/libs/*" "${source_dir}/libs/numeric/*")
-  set(include_list "")
-  foreach(path IN LISTS path_list)
-    if(IS_DIRECTORY "${path}/include")
-      list(APPEND include_list "${path}/include")
-    endif()
-  endforeach()
+  file(GLOB include_dirs "${source_dir}/libs/*/include" "${source_dir}/libs/numeric/*/include")
 
   add_library(boost_headers INTERFACE)
+  target_include_directories(boost_headers SYSTEM INTERFACE ${include_dirs})
   add_library(Boost::headers ALIAS boost_headers)
-  target_include_directories(boost_headers SYSTEM INTERFACE ${include_list})
-
-  add_library(Boost::boost INTERFACE IMPORTED GLOBAL)
-  set_property(TARGET Boost::boost APPEND PROPERTY INTERFACE_LINK_LIBRARIES Boost::headers)
+  add_library(Boost::boost ALIAS boost_headers)
 
   add_library(Boost::diagnostic_definitions INTERFACE IMPORTED GLOBAL)
   add_library(Boost::disable_autolinking INTERFACE IMPORTED GLOBAL)
   add_library(Boost::dynamic_linking INTERFACE IMPORTED GLOBAL)
 
   if(WIN32)
-    set_property(TARGET Boost::diagnostic_definitions PROPERTY INTERFACE_COMPILE_DEFINITIONS "BOOST_LIB_DIAGNOSTIC")
-    set_property(TARGET Boost::disable_autolinking PROPERTY INTERFACE_COMPILE_DEFINITIONS "BOOST_ALL_NO_LIB")
-    set_property(TARGET Boost::dynamic_linking PROPERTY INTERFACE_COMPILE_DEFINITIONS "BOOST_ALL_DYN_LINK")
+    target_compile_definitions(Boost::diagnostic_definitions INTERFACE BOOST_LIB_DIAGNOSTIC)
+    target_compile_definitions(Boost::disable_autolinking INTERFACE BOOST_ALL_NO_LIB)
+    target_compile_definitions(Boost::dynamic_linking INTERFACE BOOST_ALL_DYN_LINK)
+  endif()
+
+  # Added before any other library: some (Stacktrace, Math, Nowide) use target Boost::config when configured.
+
+  cmodule_boost_components(Boost config)
+
+  # MSVC auto-linking requests b2 library names (libboost_<lib>-vc145-mt-...), never built here.
+  # Some libraries (Boost.Process) don't define BOOST_<LIB>_NO_LIB: disable it for all users of Boost.Config.
+
+  if(WIN32)
+    target_compile_definitions(boost_config INTERFACE BOOST_ALL_NO_LIB)
   endif()
 endfunction()
+
+# Add libraries defining targets Boost::<name>, then libraries their targets link, recursively.
+# Unknown components are skipped: generated package config reports them as not found.
 
 function(cmodule_boost_components package)
-  cmodule_boost_add_libraries(${ARGN})
-endfunction()
-
-# Library directory (relative to libs/) that defines target Boost::<name>, or empty.
-# Names are mapped as Boost's superproject maps them (tools/cmake/include/BoostRoot.cmake);
-# other sub-targets (log_setup, stacktrace_basic, numeric_conversion, ...) by removing _<suffix>
-# until the directory exists. Boost::headers and compatibility targets come from cmodule_boost_after().
-
-function(cmodule_boost_library_path name out_var)
-  get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_boost)
-
-  if(name MATCHES "^(boost|headers)$|linking")
-    set(path "")
-  elseif(name MATCHES "^(included_)?(unit_test_framework|prg_exec_monitor|test_exec_monitor)$")
-    set(path "test")
-  elseif(name STREQUAL "numpy")
-    set(path "python")
-  elseif(name STREQUAL "wserialization")
-    set(path "serialization")
-  else()
-    string(REGEX REPLACE "^numeric_" "numeric/" path "${name}")
-    while(NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt" AND path MATCHES "_[^_/]+$")
-      string(REGEX REPLACE "_[^_/]+$" "" path "${path}")
-    endwhile()
-  endif()
-
-  if(path STREQUAL "" OR NOT EXISTS "${source_dir}/libs/${path}/CMakeLists.txt")
-    set(path "")
-  endif()
-  set(${out_var} "${path}" PARENT_SCOPE)
-endfunction()
-
-# Add Boost libraries with their Boost dependencies, found as Boost's superproject finds them
-# (__boost_scan_dependencies in BoostRoot.cmake): every Boost::<name> before a comment on a line
-# of the library's CMakeLists.txt or after "# Boost-Include:", except those after "# Boost-Exclude:".
-# Dependencies are added first. Unknown components are skipped: generated package config reports them as not found.
-
-function(cmodule_boost_add_libraries)
   get_property(source_dir GLOBAL PROPERTY CMODULE_SOURCE_DIR_boost)
 
   foreach(name IN LISTS ARGN)
-    cmodule_boost_library_path("${name}" path)
-    if(path STREQUAL "")
+    if(TARGET Boost::${name})
       continue()
     endif()
 
-    string(REPLACE "/" "_" lib "${path}")
-    get_property(added GLOBAL PROPERTY CMODULE_BOOST_LIBRARY_${lib})
-    if(added)
+    # Directory in libs/: same name, with exceptions as in Boost's superproject (tools/cmake/include/BoostRoot.cmake).
+    # Sub-targets (asio_core, log_setup, stacktrace_basic, ...): remove _<suffix> until the directory exists.
+
+    if(name MATCHES "(unit_test_framework|prg_exec_monitor|test_exec_monitor)$")
+      set(dir "test")
+    elseif(name STREQUAL "numpy")
+      set(dir "python")
+    elseif(name STREQUAL "wserialization")
+      set(dir "serialization")
+    else()
+      string(REGEX REPLACE "^numeric_" "numeric/" dir "${name}")
+      while(NOT EXISTS "${source_dir}/libs/${dir}/CMakeLists.txt" AND dir MATCHES "^(.+)_")
+        set(dir "${CMAKE_MATCH_1}")
+      endwhile()
+    endif()
+
+    get_property(added GLOBAL PROPERTY CMODULE_BOOST_ADDED)
+    if(dir IN_LIST added OR NOT EXISTS "${source_dir}/libs/${dir}/CMakeLists.txt")
       continue()
     endif()
-    set_property(GLOBAL PROPERTY CMODULE_BOOST_LIBRARY_${lib} TRUE)
+    set_property(GLOBAL APPEND PROPERTY CMODULE_BOOST_ADDED "${dir}")
 
-    file(STRINGS "${source_dir}/libs/${path}/CMakeLists.txt" lines)
-    set(dependencies "")
-    set(excluded "")
-    foreach(line IN LISTS lines)
-      set(type dependencies)
-      if(line MATCHES "^ *# *Boost-(Include|Exclude):? *(.*)$")
-        if(CMAKE_MATCH_1 STREQUAL "Exclude")
-          set(type excluded)
-        endif()
-        set(line "${CMAKE_MATCH_2}")
-      endif()
-      if(line MATCHES "^([^#]*Boost::[A-Za-z0-9_]+[^#]*)")
-        string(REGEX MATCHALL "Boost::[A-Za-z0-9_]+" names "${CMAKE_MATCH_1}")
-        foreach(dep IN LISTS names)
-          string(REGEX REPLACE "^Boost::" "" dep "${dep}")
-          cmodule_boost_library_path("${dep}" dep_path)
-          if(NOT dep_path STREQUAL "" AND NOT dep_path STREQUAL path)
-            list(APPEND ${type} "${dep_path}")
-          endif()
-        endforeach()
-      endif()
+    cmodule_add_subdirectory(boost "libs/${dir}" "${dir}")
+
+    set(libraries "")
+    get_property(targets DIRECTORY "${source_dir}/libs/${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS targets)
+      foreach(property IN ITEMS LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
+        get_property(value TARGET ${target} PROPERTY ${property})
+        list(APPEND libraries ${value})
+      endforeach()
     endforeach()
-    if(excluded)
-      list(REMOVE_ITEM dependencies ${excluded})
-    endif()
+
+    string(REGEX MATCHALL "Boost::[A-Za-z0-9_]+" dependencies "${libraries}")
+    list(TRANSFORM dependencies REPLACE "^Boost::" "")
     list(REMOVE_DUPLICATES dependencies)
-
-    cmodule_boost_add_libraries(${dependencies})
-    cmodule_add_subdirectory(boost "${source_dir}/libs/${path}" "${CMAKE_BINARY_DIR}/_cmodule/boost-build/${path}")
-
-    # MSVC auto-linking requests b2 library names (libboost_<lib>-vc145-mt-...), never built here.
-    # Some libraries (Boost.Process) don't define BOOST_<LIB>_NO_LIB: disable it for all users of Boost.Config.
-    if(lib STREQUAL "config" AND WIN32)
-      target_compile_definitions(boost_config INTERFACE BOOST_ALL_NO_LIB)
-    endif()
+    cmodule_boost_components(${package} ${dependencies})
   endforeach()
 endfunction()
