@@ -31,23 +31,28 @@ macro(cmodule_boost_configure)
 endmacro()
 
 # Boost::headers (all header directories), other targets FindBoost defines, and Boost::config.
+# Some already exist if the project's own FetchContent_Declare(boost) is used: it adds Boost's superproject.
 
 function(cmodule_boost_after)
   file(GLOB include_dirs "${source_dir}/libs/*/include" "${source_dir}/libs/numeric/*/include")
 
-  add_library(boost_headers INTERFACE)
+  if(NOT TARGET Boost::headers)
+    add_library(boost_headers INTERFACE)
+    add_library(Boost::headers ALIAS boost_headers)
+  endif()
   target_include_directories(boost_headers SYSTEM INTERFACE ${include_dirs})
-  add_library(Boost::headers ALIAS boost_headers)
-  add_library(Boost::boost ALIAS boost_headers)
 
-  add_library(Boost::diagnostic_definitions INTERFACE IMPORTED GLOBAL)
-  add_library(Boost::disable_autolinking INTERFACE IMPORTED GLOBAL)
-  add_library(Boost::dynamic_linking INTERFACE IMPORTED GLOBAL)
+  if(NOT TARGET Boost::boost)
+    add_library(Boost::boost ALIAS boost_headers)
+    add_library(Boost::diagnostic_definitions INTERFACE IMPORTED GLOBAL)
+    add_library(Boost::disable_autolinking INTERFACE IMPORTED GLOBAL)
+    add_library(Boost::dynamic_linking INTERFACE IMPORTED GLOBAL)
 
-  if(WIN32)
-    target_compile_definitions(Boost::diagnostic_definitions INTERFACE BOOST_LIB_DIAGNOSTIC)
-    target_compile_definitions(Boost::disable_autolinking INTERFACE BOOST_ALL_NO_LIB)
-    target_compile_definitions(Boost::dynamic_linking INTERFACE BOOST_ALL_DYN_LINK)
+    if(WIN32)
+      target_compile_definitions(Boost::diagnostic_definitions INTERFACE BOOST_LIB_DIAGNOSTIC)
+      target_compile_definitions(Boost::disable_autolinking INTERFACE BOOST_ALL_NO_LIB)
+      target_compile_definitions(Boost::dynamic_linking INTERFACE BOOST_ALL_DYN_LINK)
+    endif()
   endif()
 
   # Added before any other library: some (Stacktrace, Math, Nowide) use target Boost::config when configured.
