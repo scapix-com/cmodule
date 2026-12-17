@@ -36,16 +36,16 @@ function(cmodule_expand recipe value out_var)
   set(${out_var} "${value}" PARENT_SCOPE)
 endfunction()
 
-# Isolation for adding dependency sources to the build.
+# Call a command which adds dependency sources to the build (add_subdirectory(), FetchContent_MakeAvailable()),
+# isolated from the requesting directory.
 #
-# Macros: they set variables in the calling function's scope, which the added subdirectory inherits.
-# Variables don't leak back to the requesting directory, because callers are functions.
+# Variables set here are inherited by the added subdirectory, and don't leak back to the requesting directory.
 #
 # Kept from the project: toolchain, CMAKE_<LANG>_FLAGS, configurations, language standards,
 # CMAKE_MSVC_RUNTIME_LIBRARY, CMAKE_POSITION_INDEPENDENT_CODE, etc.
 # Dropped: directory properties of whichever directory happened to request the package first.
 
-macro(cmodule_isolation_begin recipe)
+function(cmodule_isolated_call recipe _cmodule_command)
   set(CMAKE_POLICY_DEFAULT_CMP0077 NEW) # option() honors normal variables
   set(CMAKE_POLICY_DEFAULT_CMP0126 NEW) # set(CACHE) doesn't override normal variables
   set(BUILD_TESTING OFF)
@@ -76,8 +76,10 @@ macro(cmodule_isolation_begin recipe)
       add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-w>)
     endif()
 
-    # CMake 4.4+: see cmodule_diagnostics_begin()
-    if(CMAKE_VERSION VERSION_LESS "4.4")
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
+      cmake_diagnostic(PUSH)
+      cmake_diagnostic(SET CMD_DEPRECATED IGNORE)
+    else()
       set(_cmodule_saved_warn_deprecated "${CMAKE_WARN_DEPRECATED}")
       set(CMAKE_WARN_DEPRECATED OFF CACHE BOOL "" FORCE)
     endif()
@@ -88,17 +90,21 @@ macro(cmodule_isolation_begin recipe)
   if(COMMAND cmodule_${recipe}_configure)
     cmake_language(CALL cmodule_${recipe}_configure)
   endif()
-endmacro()
 
-macro(cmodule_isolation_end)
-  if(CMODULE_DISABLE_WARNINGS AND CMAKE_VERSION VERSION_LESS "4.4")
-    set(CMAKE_WARN_DEPRECATED "${_cmodule_saved_warn_deprecated}" CACHE BOOL "" FORCE)
+  cmake_language(CALL ${_cmodule_command} ${ARGN})
+
+  if(CMODULE_DISABLE_WARNINGS)
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
+      cmake_diagnostic(POP)
+    else()
+      set(CMAKE_WARN_DEPRECATED "${_cmodule_saved_warn_deprecated}" CACHE BOOL "" FORCE)
+    endif()
   endif()
 
   foreach(_cmodule_property IN LISTS _cmodule_directory_properties)
     set_property(DIRECTORY PROPERTY ${_cmodule_property} "${_cmodule_saved_${_cmodule_property}}")
   endforeach()
-endmacro()
+endfunction()
 
 # Add a subdirectory of a recipe's sources, with isolation. For recipe hooks (e.g. per-library builds).
 # Directories are relative to the recipe's source and binary directories.
@@ -109,18 +115,7 @@ function(cmodule_add_subdirectory recipe source_dir binary_dir)
   get_property(base_dir GLOBAL PROPERTY CMODULE_BINARY_DIR_${recipe})
   cmake_path(ABSOLUTE_PATH binary_dir BASE_DIRECTORY "${base_dir}")
 
-  if(CMODULE_DISABLE_WARNINGS AND CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
-    cmake_diagnostic(PUSH) # PUSH/POP must be in the same function, can't be split between macros
-    cmake_diagnostic(SET CMD_DEPRECATED IGNORE)
-  endif()
-
-  cmodule_isolation_begin(${recipe})
-  add_subdirectory("${source_dir}" "${binary_dir}" EXCLUDE_FROM_ALL SYSTEM)
-  cmodule_isolation_end()
-
-  if(CMODULE_DISABLE_WARNINGS AND CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
-    cmake_diagnostic(POP)
-  endif()
+  cmodule_isolated_call(${recipe} add_subdirectory "${source_dir}" "${binary_dir}" EXCLUDE_FROM_ALL SYSTEM)
 endfunction()
 
 # Local source directory set by the user (FETCHCONTENT_SOURCE_DIR_<RECIPE>), or empty.
@@ -234,18 +229,7 @@ function(cmodule_make_available recipe)
     EXCLUDE_FROM_ALL
   )
 
-  if(CMODULE_DISABLE_WARNINGS AND CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
-    cmake_diagnostic(PUSH) # PUSH/POP must be in the same function, can't be split between macros
-    cmake_diagnostic(SET CMD_DEPRECATED IGNORE)
-  endif()
-
-  cmodule_isolation_begin(${recipe})
-  FetchContent_MakeAvailable(${recipe})
-  cmodule_isolation_end()
-
-  if(CMODULE_DISABLE_WARNINGS AND CMAKE_VERSION VERSION_GREATER_EQUAL "4.4")
-    cmake_diagnostic(POP)
-  endif()
+  cmodule_isolated_call(${recipe} FetchContent_MakeAvailable ${recipe})
 
   if(cache_hit)
     unset(FETCHCONTENT_SOURCE_DIR_${upper_recipe} CACHE) # don't persist cmodule's internal value
