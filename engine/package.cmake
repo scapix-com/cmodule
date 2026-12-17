@@ -83,10 +83,10 @@ function(cmodule_write_package recipe package)
     "unset(_cmodule_upper)\n"
   )
 
-  set(extra "")
-  cmodule_call_hook(${recipe} config ${package} extra)
-  if(extra)
-    string(APPEND config "\n# From recipe ${recipe}\n${extra}\n")
+  # Not cmodule_call_hook(): it sets variables, and this code runs in the scope of the find_package() caller.
+
+  if(COMMAND cmodule_${recipe}_config)
+    string(APPEND config "\ncmake_language(CALL cmodule_${recipe}_config ${package})\n")
   endif()
 
   file(WRITE "${dir}/${lower_package}-config.cmake" "${config}")

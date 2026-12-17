@@ -27,9 +27,10 @@
 #   cmodule_<name>_configure()                     before each add_subdirectory(), in its scope (use a macro to set variables)
 #   cmodule_<name>_after()                         after sources are added, before TARGETS aliases
 #   cmodule_<name>_components(<package> <comp>...) on every find_package() request with components
-#   cmodule_<name>_config(<package> <out_var>)     extra code appended to generated package config
+#   cmodule_<name>_config(<package>)               on every find_package(), in its caller's scope (use a macro to set variables)
 #
-# Variables source_dir and binary_dir are set for hooks (empty in configure() if sources aren't downloaded yet).
+# Variables source_dir and binary_dir are set for hooks, except config()
+# (empty in configure() if sources aren't downloaded yet).
 
 set(cmodule_recipe_fields
   VERSION URL SHA256 LICENSE COMPATIBILITY SOURCE_SUBDIR COMPONENT_TARGETS DOWNLOAD_ONLY
