@@ -3,15 +3,15 @@
 # version is the newest scapix-java-api release with them (tools/update-recipes.cmake skips releases without assets).
 
 cmodule_recipe(scapix_java
-  VERSION 2.4.0
+  VERSION 2.5.0
   PACKAGES ScapixJava
   URL https://github.com/scapix-com/scapix-java-api/releases/download/v{version}/scapix_java-{version}-{host}.tar.gz
   HOST_PREBUILT
   HOST_SHA256
-    Darwin-arm64=2bee009cbed0fa2df3a3270e46915217317456973bb5b8e4d0b8949f6ecad706
-    Darwin-x86_64=0bb35ed75ae8f14012dfd428e5f2ec4c2ee7a6dacff4a5c11210636f025e8d71
-    Linux-x86_64=6a0d3ec90897e4e6acbf3e0a9fe52fd2963c1d5525f29e30cd41602b57d846d2
-    Windows-AMD64=f5f83e84049123e44be6cb8da766aad92f559fd5d3af78f44f05342e818ce7ed
+    Darwin-arm64=1a184ce6cf5702b19bd09d4e83c35717c066c710bb300906db0dbdc72cbc691a
+    Darwin-x86_64=c102b940ad58e1d241cdf0e4235410c6a4a9d62aca04f257d5ef3f588632b075
+    Linux-x86_64=103d75b04dcec838b5447c6440b4fe94406180a237b5cbb3464aa28ba5fe0300
+    Windows-AMD64=9f5073c7196de3d975802ff45cf87e244a656ad14acf1ed2080bd44cc1ab5677
   LICENSE LicenseRef-Scapix
   EXECUTABLES
     scapix::scapix_java=bin/scapix_java
