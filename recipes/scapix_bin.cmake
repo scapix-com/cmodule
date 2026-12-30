@@ -3,15 +3,15 @@
 # version is the newest scapix release with them (tools/update-recipes.cmake skips releases without assets).
 
 cmodule_recipe(scapix_bin
-  VERSION 2.8.1
+  VERSION 2.9.0
   PACKAGES ScapixBin
   URL https://github.com/scapix-com/scapix/releases/download/v{version}/scapix-bin-{version}-{host}.tar.gz
   HOST_PREBUILT
   HOST_SHA256
-    Darwin-arm64=6e45308042c424184a760e2cbfe7ddbaed14f1a31fdf2ce19b54a6ac68e9f549
-    Darwin-x86_64=68bbc81c819cb326eb6baae7b75055a78f007dd10898dbe142f16a0b160c64f6
-    Linux-x86_64=a24c1621ab847670e947117fb69ab64685195bfb3147db9b4b74c59d757ad85a
-    Windows-AMD64=3a1db0122f3dbeadba152a155672a635ca4db01d74724196fc7f531e2bed96d7
+    Darwin-arm64=73653256e4d6265808041e571bc21a75fbeb354573f13b28602f2e006d3bf009
+    Darwin-x86_64=8277786f42cff9ae053d78ce574accd0de1d3736cd999467ffd7e469820d941a
+    Linux-x86_64=586b80ac5d1885c1914505c26cf7c59913d8068617fee15ebb8ea60fbe5e643f
+    Windows-AMD64=c33a3b8f1570fbf7241a2d5e4e0d7453806c9f01788341bfe92fbb77a6794722
   LICENSE LicenseRef-Scapix
   EXECUTABLES
     scapix::scapix=bin/scapix

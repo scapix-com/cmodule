@@ -1,7 +1,7 @@
 cmodule_recipe(scapix
-  VERSION 2.8.1
+  VERSION 2.9.0
   PACKAGES Scapix
   URL https://github.com/scapix-com/scapix/archive/refs/tags/v{version}.tar.gz
-  SHA256 e7d05aa0a527a5bf8b204959902bc1fc4fed90835a0a1f3b364d83bdf653f2d4
+  SHA256 b1fcf6a13217d501a33b0ccec93c3ff15b50bea3851b32976d73fb7c1f609094
   LICENSE LicenseRef-Scapix
 )
